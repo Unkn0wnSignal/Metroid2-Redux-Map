@@ -1,0 +1,965 @@
+diff -ruN a/SRC/bank_000.asm b/SRC/bank_000.asm
+--- a/SRC/bank_000.asm	2026-12-01 21:25:21.199752510 +0100
++++ b/SRC/bank_000.asm	2026-12-01 21:25:21.201765374 +0100
+@@ -184,6 +184,15 @@
+     ld [rMBC_BANK_REG], a
+     call VBlank_checkTransferColors 
+     ; Decrement countdown timer every frame
++    db $FA,$A0,$C0 ; ld a,[$c0a0]
++    db $A7 ; and a
++    db $28,$10 ; jr z,$018b
++    db $CD,$3B,$3F ; call $3f3b
++    db $E0,$47 ; ldh [$ff47],a
++    db $FA,$5E,$C1 ; ld a,[$c15e]
++    db $EE,$01 ; xor $01
++    db $EA,$5E,$C1 ; ld [$c15e],a
++    db $CD,$4D,$3F ; call $3f4d
+     ld a, [countdownTimerLow]
+     sub $01
+     ld [countdownTimerLow], a
+@@ -225,6 +234,14 @@
+         call VBlank_updateMap
+         jr .endIf_B
+     .else_B:
++    db $F0,$9B ; ldh a,[$ff9b]
++    db $FE,$08 ; cp $08
++    db $38,$0A ; jr c,$01e2
++    db $FE,$15 ; cp $15
++    db $20,$0E ; jr nz,$01ea
++    db $3E,$A8 ; ld a,$a8
++    db $E0,$4B ; ldh [$ff4b],a
++    db $18,$08 ; jr $01ea
+         ld a, BANK(VBlank_updateStatusBar)
+         ld [rMBC_BANK_REG], a
+         call VBlank_updateStatusBar
+@@ -452,13 +469,15 @@
+         dw gameMode_unusedA        ; $0A Prep "Game Saved" screen (unused)
+         dw gameMode_newGame        ; $0B New game
+         dw gameMode_loadSave       ; $0C Load save
+-        dw gameMode_None           ; $0D
++        dw gameMode_saveGame       ; $0D (Map Hack: also saves)
+         dw gameMode_None           ; $0E
+         dw gameMode_unusedB        ; $0F from $0A, displays "Game Saved" (unused)
+         dw gameMode_unusedC        ; $10 Prep "Game Cleared" screen (unused)
+         dw gameMode_unusedD        ; $11 from $10, displays "Game Cleared" (unused)
+         dw gameMode_prepareCredits ; $12
+         dw gameMode_Credits        ; $13
++        dw MH_mode14               ; $14 Map Hack
++        dw MH_mode15               ; $15 Map Hack
+ ;}
+ 
+ gameMode_None: ; 00:031B
+@@ -938,6 +957,8 @@
+     ld [metroidCountDisplayed], a
+ 
+     ; Clear variables
++    db $06,$02 ; ld b,$02
++    db $CD,$E8,$3F ; call $3fe8
+     xor a
+     ld [doorScrollDirection], a
+     ld [deathAnimTimer], a
+@@ -1105,6 +1126,8 @@
+     call prepMapUpdate ; Handle loading blocks from scrolling
+     call handleCamera ; Handle scrolling/triggering door transitions
+     call convertCameraToScroll ; Calculate scroll offsets
++    db $06,$05 ; ld b,$05
++    db $CD,$E8,$3F ; call $3fe8
+     call handleItemPickup
+     call drawSamus_longJump ; Draw Samus
+     call drawProjectiles_longJump ; Draw projectiles
+@@ -6668,7 +6691,7 @@
+ ; IMPROVEMENT PATCH
+     .doorToken_intersection:
+     cp $E0 ; { You can change this to anything with $EX if needed
+-    jp nz, .nextToken
++    jp nz, .MH_tokenHook ; Map Hack: unknown tokens go to the Map Hack handler
+         ; Compare the current scrolling direction
+         ; 1 Right, 2 Left, 4 Up, 8 Down
+         ld a, [doorScrollDirection]
+@@ -6708,6 +6731,11 @@
+ 
+ 
+ 
++; Map Hack hook (placed before .nextToken); unknown tokens (e.g. $F0/$F1) are routed here
++.MH_tokenHook:
++    db $06,$00 ; ld b,$00
++    db $CD,$E8,$3F ; call $3fe8
++    db $C3,$CF,$27 ; jp $27cf
+ .nextToken:
+     ; Wait a frame before reading another token
+     call waitOneFrame
+@@ -7641,6 +7669,7 @@
+ 
+ gameMode_Paused: ;{ 00:2CED
+     ; Change palette on a 32 frame cycle (16 frame light/dark phases)
++    db $C3,$48,$3F ; jp $3f48
+     ldh a, [frameCounter]
+     and $10
+     swap a
+@@ -10366,9 +10395,10 @@
+ LCDCInterruptHandler_farCall: ; 00:3D5C
+     push af
+         ; Presuming this non-standard convention is because this is an interrupt handler
+-        ld a, BANK(LCDCInterruptHandler)
++        ld a, $18 ; Map Hack bank 24 (copy of its bank 3)
+         ld [rMBC_BANK_REG], a
+-        call LCDCInterruptHandler
++        call $7C7D ; Map Hack LCDC handler
++    db $CD,$4D,$3F ; call $3f4d
+         ld a, [bankRegMirror]
+         ld [rMBC_BANK_REG], a
+     pop af
+@@ -10683,3 +10713,183 @@
+ 
+ 
+ bank0_freespace:
++
++
++SECTION "MH_serialPad", ROM0[$005B]
++MH_serialPad:
++    db $FA,$4E,$D0 ; ld a,[$d04e]
++    db $D6,$03 ; sub $03
++    db $E0,$B0 ; ldh [$ffb0],a
++    db $21,$B0,$FF ; ld hl,$ffb0
++    db $C3,$04,$3F ; jp $3f04
++
++
++; ---- Map Hack ROM0 stub block ----
++SECTION "MH_stubBlock", ROM0[$3EEC]
++MH_stubBlock:
++MH_copyBC:
++    db $2A ; ld a,[hl+]
++    db $12 ; ld [de],a
++    db $13 ; inc de
++    db $0B ; dec bc
++    db $78 ; ld a,b
++    db $B1 ; or c
++    db $20,$F8 ; jr nz,$3eec
++    db $C9 ; ret
++MH_copyBCvram:
++    db $F0,$41 ; ldh a,[$ff41]
++    db $E6,$03 ; and $03
++    db $20,$FA ; jr nz,$3ef5
++    db $2A ; ld a,[hl+]
++    db $12 ; ld [de],a
++    db $13 ; inc de
++    db $0B ; dec bc
++    db $78 ; ld a,b
++    db $B1 ; or c
++    db $C8 ; ret z
++    db $18,$F1 ; jr $3ef5
++MH_doorCopyHook:
++    db $FA,$4E,$D0 ; ld a,[$d04e]
++    db $F5 ; push af
++    db $2A ; ld a,[hl+]
++    db $FE,$10 ; cp $10
++    db $38,$06 ; jr c,$3f13
++    db $FE,$15 ; cp $15
++    db $30,$02 ; jr nc,$3f13
++    db $C6,$03 ; add a,$03
++    db $CD,$B9,$3F ; call $3fb9
++    db $2A ; ld a,[hl+]
++    db $4F ; ld c,a
++    db $2A ; ld a,[hl+]
++    db $47 ; ld b,a
++    db $C5 ; push bc
++    db $2A ; ld a,[hl+]
++    db $5F ; ld e,a
++    db $2A ; ld a,[hl+]
++    db $57 ; ld d,a
++    db $2A ; ld a,[hl+]
++    db $4F ; ld c,a
++    db $2A ; ld a,[hl+]
++    db $47 ; ld b,a
++    db $E1 ; pop hl
++    db $CD,$F5,$3E ; call $3ef5
++    db $F1 ; pop af
++    db $C3,$B9,$3F ; jp $3fb9
++MH_clearC4F1:
++    db $AF ; xor a
++    db $EA,$F1,$C4 ; ld [$c4f1],a
++    db $C9 ; ret
++MH_callPauseCheck:
++    db $FA,$4E,$D0 ; ld a,[$d04e]
++    db $F5 ; push af
++    db $CD,$EC,$2C ; call $2cec
++    db $F1 ; pop af
++    db $C3,$B9,$3F ; jp $3fb9
++MH_getPalFlag:
++    db $FA,$5A,$C1 ; ld a,[$c15a]
++    db $A7 ; and a
++    db $28,$03 ; jr z,$3f44
++    db $3E,$FF ; ld a,$ff
++    db $C9 ; ret
++    db $FA,$7E,$D0 ; ld a,[$d07e]
++    db $C9 ; ret
++MH_pauseEntry:
++    db $06,$04 ; ld b,$04
++    db $C3,$E8,$3F ; jp $3fe8
++MH_palUpdate:
++    db $FA,$A0,$C0 ; ld a,[$c0a0]
++    db $A7 ; and a
++    db $C8 ; ret z
++    db $C5 ; push bc
++    db $D5 ; push de
++    db $E5 ; push hl
++    db $F0,$47 ; ldh a,[$ff47]
++    db $47 ; ld b,a
++    db $FA,$5E,$C1 ; ld a,[$c15e]
++    db $B8 ; cp b
++    db $28,$28 ; jr z,$3f86
++    db $78 ; ld a,b
++    db $EA,$5E,$C1 ; ld [$c15e],a
++    db $3E,$80 ; ld a,$80
++    db $E0,$68 ; ldh [$ff68],a
++    db $0E,$04 ; ld c,$04
++    db $78 ; ld a,b
++    db $E6,$03 ; and $03
++    db $87 ; add a,a
++    db $5F ; ld e,a
++    db $16,$00 ; ld d,$00
++    db $21,$8A,$3F ; ld hl,$3f8a
++    db $19 ; add hl,de
++    db $F0,$41 ; ldh a,[$ff41]
++    db $E6,$02 ; and $02
++    db $20,$FA ; jr nz,$3f73
++    db $2A ; ld a,[hl+]
++    db $E0,$69 ; ldh [$ff69],a
++    db $7E ; ld a,[hl]
++    db $E0,$69 ; ldh [$ff69],a
++    db $CB,$38 ; srl b
++    db $CB,$38 ; srl b
++    db $0D ; dec c
++    db $20,$E2 ; jr nz,$3f68
++    db $E1 ; pop hl
++    db $D1 ; pop de
++    db $C1 ; pop bc
++    db $C9 ; ret
++    db $F2 ; ld a,[c]
++    db $72 ; ld [hl],d
++    db $E4,$38,$BA ; call nz,$ba38
++    db $7F ; ld a,a
++    db $00 ; nop
++    db $00 ; nop
++    db $AF ; xor a
++    db $E0,$8D ; ldh [$ff8d],a
++    db $C3,$BD,$3D ; jp $3dbd
++MH_mode14:
++    db $CD,$92,$3F ; call $3f92
++    db $3E,$15 ; ld a,$15
++    db $CD,$B9,$3F ; call $3fb9
++    db $C3,$A0,$42 ; jp $42a0
++MH_mode15:
++    db $AF ; xor a
++    db $E0,$8D ; ldh [$ff8d],a
++    db $CD,$B2,$3D ; call $3db2
++    db $3E,$17 ; ld a,$17
++    db $CD,$B9,$3F ; call $3fb9
++    db $CD,$8E,$6C ; call $6c8e
++    db $06,$09 ; ld b,$09
++    db $CD,$E8,$3F ; call $3fe8
++    db $C9 ; ret
++    db $3E,$19 ; ld a,$19
++MH_switchBank:
++    db $EA,$4E,$D0 ; ld [$d04e],a
++    db $EA,$00,$21 ; ld [$2100],a
++    db $C9 ; ret
++    db $CD,$B2,$3D ; call $3db2
++    db $3E,$13 ; ld a,$13
++    db $CD,$B9,$3F ; call $3fb9
++    db $CD,$95,$5C ; call $5c95
++    db $18,$EA ; jr $3fb7
++    db $CD,$86,$3D ; call $3d86
++    db $18,$E5 ; jr $3fb7
++    db $CD,$7B,$3D ; call $3d7b
++    db $18,$E0 ; jr $3fb7
++    db $47 ; ld b,a
++    db $F0,$41 ; ldh a,[$ff41]
++    db $E6,$02 ; and $02
++    db $20,$FA ; jr nz,$3fd8
++    db $78 ; ld a,b
++    db $12 ; ld [de],a
++    db $13 ; inc de
++    db $C9 ; ret
++    db $06,$03 ; ld b,$03
++    db $18,$02 ; jr $3fe8
++    db $06,$0A ; ld b,$0a
++MH_callBank25:
++    db $FA,$4E,$D0 ; ld a,[$d04e]
++    db $F5 ; push af
++    db $3E,$19 ; ld a,$19
++    db $CD,$B9,$3F ; call $3fb9
++    db $CD,$00,$40 ; call $4000
++    db $F1 ; pop af
++    db $C3,$B9,$3F ; jp $3fb9
++
+diff -ruN a/SRC/bank_001.asm b/SRC/bank_001.asm
+--- a/SRC/bank_001.asm	2026-12-01 21:25:21.208248380 +0100
++++ b/SRC/bank_001.asm	2026-12-01 21:25:21.209644652 +0100
+@@ -1017,7 +1017,7 @@
+     ; Copy initial save file to save buffer
+     ld hl, initialSaveFile
+     ld de, saveBuffer
+-    ld b, saveBufferLength
++    ld b, saveBufferLength + 11 ; Map Hack: 11 extra bytes
+     .loadLoop:
+         ld a, [hl+]
+         ld [de], a
+@@ -1053,7 +1053,7 @@
+     
+     ; Copy save file to save buffer
+     ld de, saveBuffer
+-    ld b, saveBufferLength
++    ld b, saveBufferLength + 11 ; Map Hack: 11 extra bytes
+     .loadLoop:
+         ld a, [hl+]
+         ld [de], a
+@@ -1076,6 +1076,8 @@
+ ; Initial savegame
+ initialSaveFile: ; 01:4E64
+ include "data/initialSave.asm"
++; Map Hack: 11 extra bytes of initial save data (new fields)
++    db $20, $28, $00, $00, $00, $00, $00, $00, $00, $00, $00
+ 
+ ; Samus projectile and bomb functions/tables {
+ 
+@@ -2996,6 +2998,8 @@
+             .endIf_E:
+ 
+             ; Draw completed text when timer is non-zero
++    ld b, $01
++    call MH_callBank25
+             ld a, [saveMessageCooldownTimer]
+             and a
+             jr z, .else_F
+@@ -3066,9 +3070,8 @@
+             ld a, [samusCurHealthHigh]
+             and a
+             jr nz, .else_I
+-                ld a, [samusCurHealthLow]
+-                cp $50
+-                jr nc, .else_I
++                ; (No Low Health Beep) original: ld a,[samusCurHealthLow] / cp $50 / jr nc,.else_I
++                ds 7, $00 ; 7 NOPs
+                     ; Check if health decreased from the last frame
+                     ld b, a
+                     ld a, [samus_prevHealthLowByte]
+@@ -4339,7 +4342,29 @@
+     
+     ; Save displayed metroid count
+     ld a, [metroidCountDisplayed]
+-    ld [hl], a
++    ld [hl+], a
++    db $F0,$FA ; ldh a,[$fffa]
++    db $22 ; ld [hl+],a
++    db $F0,$FB ; ldh a,[$fffb]
++    db $22 ; ld [hl+],a
++    db $FA,$7B,$C4 ; ld a,[$c47b]
++    db $22 ; ld [hl+],a
++    db $FA,$D8,$C4 ; ld a,[$c4d8]
++    db $22 ; ld [hl+],a
++    db $FA,$E2,$C4 ; ld a,[$c4e2]
++    db $22 ; ld [hl+],a
++    db $FA,$E3,$C4 ; ld a,[$c4e3]
++    db $22 ; ld [hl+],a
++    db $FA,$E4,$C4 ; ld a,[$c4e4]
++    db $22 ; ld [hl+],a
++    db $FA,$E5,$C4 ; ld a,[$c4e5]
++    db $22 ; ld [hl+],a
++    db $FA,$E6,$C4 ; ld a,[$c4e6]
++    db $22 ; ld [hl+],a
++    db $FA,$EF,$C4 ; ld a,[$c4ef]
++    db $22 ; ld [hl+],a
++    db $FA,$F0,$C4 ; ld a,[$c4f0]
++    db $77 ; ld [hl],a
+     
+     ; Disable SRAM
+     ld a, $00
+@@ -4355,9 +4380,14 @@
+     ld a, $1c
+     ld [sfxRequest_square1], a
+     
+-    ; Turn game mode back to main
+-    ld a, $04
++    ; Map Hack: from mode $09 go back to main ($04), otherwise to $08 (pause)
++    db $F0,$9B ; ldh a,[$ff9b]
++    db $FE,$09 ; cp $09
++    db $3E,$04 ; ld a,$04
++    db $28,$02 ; jr z,$7ac2
++    db $3E,$08 ; ld a,$08
+     ldh [gameMode], a
+ ret ;}
+ 
+ bank1_freespace: 
++
+diff -ruN a/SRC/bank_005.asm b/SRC/bank_005.asm
+--- a/SRC/bank_005.asm	2026-12-01 21:25:21.306292536 +0100
++++ b/SRC/bank_005.asm	2026-12-01 21:25:21.311083062 +0100
+@@ -12,7 +12,9 @@
+ gfx_titleScreen:     incbin "gfx/titleCredits/titleScreen.2bpp"
+ gfx_creditsFont:     incbin "gfx/titleCredits/creditsFont.2bpp"
+ gfx_itemFont:        incbin "gfx/titleCredits/itemFont.2bpp"
+-gfx_creditsNumbers:  incbin "gfx/titleCredits/creditsNumbers.2bpp"
++gfx_creditsNumbers:  incbin "gfx/titleCredits/creditsNumbers.2bpp", 0, $80
++    db $00,$00,$66,$00,$66,$00,$7E,$00,$06,$00,$06,$00,$06,$00,$00,$00 ; redrawn "4" (was 7C 4C 4C 7E 1C 1C)
++    incbin "gfx/titleCredits/creditsNumbers.2bpp", $90
+ 
+ ; 05:6F34
+ gfx_creditsSprTilesVaria: incbin "gfx/titleCredits/creditsSprTilesVaria.2bpp"
+@@ -1310,4 +1312,4 @@
+ ; 06:7920
+ creditsText: include "data/credits.asm"
+ 
+-bank5_freespace: ; 05:7Fxx
+\ No newline at end of file
++bank5_freespace: ; 05:7Fxx
+diff -ruN a/SRC/bank_006.asm b/SRC/bank_006.asm
+--- a/SRC/bank_006.asm	2026-12-01 21:25:21.318538355 +0100
++++ b/SRC/bank_006.asm	2026-12-01 21:25:21.320280380 +0100
+@@ -15,7 +15,9 @@
+ gfx_beamSpazer:: incbin "gfx/samus/beamSpazer.2bpp"	; Stub for an enterprising modder
+ gfx_beamPlasma:: incbin "gfx/samus/beamPlasma.2bpp"
+ 
+-gfx_hud:: INCBIN "gfx/samus/hud.2bpp", $b0
++gfx_hud:: INCBIN "gfx/samus/hud.2bpp", $b0, $340-$b0
++    db $FF,$FF,$FF,$99,$FF,$99,$FF,$81,$FF,$F9,$FF,$F9,$FF,$F9,$FF,$FF ; redrawn "4" (HUD font, inverted)
++    INCBIN "gfx/samus/hud.2bpp", $350
+ 
+ ; 06:4320 - Power suit and common sprite graphics
+ gfx_samusPowerSuit:: INCBIN "gfx/samus/samusPowerSuit.2bpp"
+@@ -352,3 +354,4 @@
+ ;}
+ 
+ bank6_freespace: ; 06:7F03 - Freespace
++
+diff -ruN a/SRC/game.asm b/SRC/game.asm
+--- a/SRC/game.asm	2026-12-01 21:25:21.327823489 +0100
++++ b/SRC/game.asm	2026-12-01 21:25:21.329657865 +0100
+@@ -37,3 +37,7 @@
+ 
+ ; SGB Border
+ INCLUDE "sgb/main_sgb.asm"
++
++; Map Hack banks 19-25 (binary; see MapHack-banks/README)
++INCLUDE "mapHackBanks.asm"
++
+diff -ruN "a/SRC/maps/door macros.asm" "b/SRC/maps/door macros.asm"
+--- "a/SRC/maps/door macros.asm"	2026-12-01 21:25:21.346737891 +0100
++++ "b/SRC/maps/door macros.asm"	2026-12-01 21:25:21.348437512 +0100
+@@ -97,4 +97,13 @@
+ 
+ MACRO END_DOOR
+ 	db $FF
+-ENDM
+\ No newline at end of file
++ENDM
++; Map Hack extension tokens (not in Redux). They are skipped by the door script
++; interpreter in bank 0 via the Map Hack hook at executeDoorScript.nextToken.
++MACRO MH_TOKEN_F0
++	db $F0, (\1)
++ENDM
++
++MACRO MH_TOKEN_F1
++	db $F1, (\1), (\2)
++ENDM
+diff -ruN a/SRC/maps/doors.asm b/SRC/maps/doors.asm
+--- a/SRC/maps/doors.asm	2026-12-01 21:25:21.337598292 +0100
++++ b/SRC/maps/doors.asm	2026-12-01 21:25:21.339404175 +0100
+@@ -93,6 +93,7 @@
+     SONG $3
+     ITEM $1
+     WARP $E, $49
++    MH_TOKEN_F1 $48, $50
+     END_DOOR
+ 
+ door007:
+@@ -196,6 +197,7 @@
+     TILETABLE $1
+     SONG $3
+     WARP $D, $8F
++    MH_TOKEN_F1 $68, $50
+     END_DOOR
+ 
+ door014:
+@@ -256,6 +258,7 @@
+ door019:
+     LOAD_SPR gfxInfoSmall_metAlpha
+     WARP $B, $20
++    MH_TOKEN_F0 $04
+     END_DOOR
+ 
+ ; area 3 upper to industry normal entrance
+@@ -269,6 +272,7 @@
+     ITEM $0
+     SONG $3
+     WARP $E, $45
++    MH_TOKEN_F1 $88, $20
+     END_DOOR
+ 
+ door01B:
+@@ -319,6 +323,8 @@
+ 
+ door022:
+     WARP $A, $12
++    MH_TOKEN_F1 $58, $18
++    MH_TOKEN_F0 $03
+     IF_MET_LESS $42, $01E1
+     TILETABLE $7
+     END_DOOR
+@@ -368,6 +374,8 @@
+ 
+ door02A:
+     WARP $A, $4A
++    MH_TOKEN_F1 $B0, $88
++    MH_TOKEN_F0 $01
+     IF_MET_LESS $42, $01E1
+     TILETABLE $8
+     END_DOOR
+@@ -423,10 +431,13 @@
+ 
+ door032:
+     WARP $B, $DF
++    MH_TOKEN_F1 $40, $90
+     END_DOOR
+ 
+ door033:
+     WARP $C, $EA
++    MH_TOKEN_F1 $60, $68
++    MH_TOKEN_F0 $09
+     IF_MET_LESS $23, $01E1
+     IF_MET_LESS $34, $01E2
+     END_DOOR
+@@ -453,6 +464,8 @@
+     SONG $7
+     LOAD_SPR gfxInfoSmall_enemiesF
+     WARP $C, $3
++    MH_TOKEN_F0 $06
++    MH_TOKEN_F1 $08, $48
+     IF_MET_LESS $34, $01E1
+     IF_MET_LESS $42, $01E2
+     END_DOOR
+@@ -591,6 +604,7 @@
+     SOLIDITY $5
+     LOAD_SPR gfxInfoSmall_enemiesC
+     WARP $B, $C
++    MH_TOKEN_F0 $01
+     IF_MET_LESS $46, $01E1 ; empty lava
+     TILETABLE $8 ; mid lava
+     END_DOOR
+@@ -615,6 +629,7 @@
+     IF_MET_LESS $13, $01E2
+     IF_MET_LESS $14, $01E3
+     TILETABLE $7
++    MH_TOKEN_F1 $88, $98
+     END_DOOR
+ 
+ door04E:
+@@ -659,10 +674,12 @@
+     TILETABLE $4
+     ITEM $0
+     WARP $F, $6
++    MH_TOKEN_F0 $00
+     END_DOOR
+ 
+ door056:
+     WARP $A, $F
++    MH_TOKEN_F1 $90, $50
+     END_DOOR
+ 
+ ; area 1 to lava caves a
+@@ -673,6 +690,8 @@
+     COLLISION $5
+     SOLIDITY $5
+     WARP $C, $C2
++    MH_TOKEN_F1 $E0, $58
++    MH_TOKEN_F0 $01
+     IF_MET_LESS $46, $01E1
+     TILETABLE $8
+     END_DOOR
+@@ -693,6 +712,7 @@
+ 
+ door05B:
+     WARP $C, $23
++    MH_TOKEN_F1 $28, $60
+     END_DOOR
+ 
+ door05C:
+@@ -702,6 +722,8 @@
+ door05D:
+     LOAD_SPR gfxInfoSmall_enemiesB
+     WARP $9, $50
++    MH_TOKEN_F1 $A8, $48
++    MH_TOKEN_F0 $05
+     END_DOOR
+ 
+ ; area 2 to lava caves a
+@@ -712,6 +734,8 @@
+     COLLISION $5
+     SOLIDITY $5
+     WARP $C, $54
++    MH_TOKEN_F1 $48, $18
++    MH_TOKEN_F0 $03
+     IF_MET_LESS $46, $01E1
+     TILETABLE $8
+     END_DOOR
+@@ -753,6 +777,7 @@
+ door065:
+     LOAD_SPR gfxInfoSmall_enemiesE
+     WARP $C, $F6
++    MH_TOKEN_F1 $68, $70
+     END_DOOR
+ 
+ ; area 4-1 to lava caves a
+@@ -765,6 +790,8 @@
+     LOAD_SPR gfxInfoSmall_enemiesC
+     SONG $4
+     WARP $A, $A1
++    MH_TOKEN_F1 $60, $58
++    MH_TOKEN_F0 $03
+     IF_MET_LESS $24, $00E3
+     IF_MET_LESS $34, $01E3
+     END_DOOR
+@@ -794,6 +821,7 @@
+ door06A:
+     LOAD_SPR gfxInfoSmall_enemiesF
+     WARP $9, $9F
++    MH_TOKEN_F1 $50, $68
+     END_DOOR
+ 
+ door06B:
+@@ -819,10 +847,12 @@
+     IF_MET_LESS $24, $018F
+     WARP $A, $E1
+     IF_MET_LESS $34, $01E3
++    MH_TOKEN_F1 $60, $78
+     END_DOOR
+ 
+ door06F:
+     WARP $B, $19
++    MH_TOKEN_F1 $20, $70
+     END_DOOR
+ 
+ door070:
+@@ -839,6 +869,8 @@
+     SOLIDITY $5
+     LOAD_SPR gfxInfoSmall_enemiesF
+     WARP $C, $9
++    MH_TOKEN_F1 $18, $58
++    MH_TOKEN_F0 $03
+     IF_MET_LESS $12, $01E1
+     IF_MET_LESS $13, $01E3
+     IF_MET_LESS $21, $01E1
+@@ -903,6 +935,8 @@
+     COLLISION $5
+     SOLIDITY $5
+     WARP $C, $74
++    MH_TOKEN_F1 $60, $90
++    MH_TOKEN_F0 $0D
+     IF_MET_LESS $09, $01E1
+     TILETABLE $8
+     END_DOOR
+@@ -922,6 +956,7 @@
+ door07E:
+     LOAD_SPR gfxInfoSmall_enemiesF
+     WARP $C, $FC
++    MH_TOKEN_F1 $60, $28
+     END_DOOR
+ 
+ door07F:
+@@ -944,6 +979,8 @@
+     TILETABLE $9
+     LOAD_SPR gfxInfoSmall_enemiesA
+     WARP $B, $26
++    MH_TOKEN_F1 $D0, $48
++    MH_TOKEN_F0 $04
+     END_DOOR
+ 
+ ; lava caves c to area 6-2 (omega nest)
+@@ -957,6 +994,7 @@
+     SONG $8
+     WARP $C, $CD
+     TILETABLE $2
++    MH_TOKEN_F0 $0C
+     END_DOOR
+ 
+ door082:
+@@ -984,6 +1022,7 @@
+ door086:
+     LOAD_SPR gfxInfoSmall_enemiesF
+     WARP $C, $93
++    MH_TOKEN_F0 $07
+     END_DOOR
+ 
+ door087:
+@@ -1005,6 +1044,8 @@
+ 
+ door08A:
+     WARP $C, $A7
++    MH_TOKEN_F1 $A8, $78
++    MH_TOKEN_F0 $0B
+     IF_MET_LESS $12, $01E1
+     IF_MET_LESS $13, $01E2
+     IF_MET_LESS $14, $01E1
+@@ -1032,6 +1073,7 @@
+ door08D:
+     ITEM $A
+     WARP $C, $F3
++    MH_TOKEN_F1 $98, $60
+     END_DOOR
+ 
+ door08E:
+@@ -1141,6 +1183,8 @@
+     SONG $4
+     LOAD_SPR gfxInfoSmall_enemiesC
+     WARP $A, $86
++    MH_TOKEN_F1 $78, $48
++    MH_TOKEN_F0 $03
+     IF_MET_LESS $34, $01E1
+     IF_MET_LESS $42, $01E3
+     END_DOOR
+@@ -1176,6 +1220,8 @@
+     TILETABLE $9
+     LOAD_SPR gfxInfoSmall_metGamma
+     WARP $B, $59
++    MH_TOKEN_F1 $80, $90
++    MH_TOKEN_F0 $0A
+     END_DOOR
+ 
+ door0A7:
+@@ -1301,6 +1347,7 @@
+ door0BA:
+     ITEM $0
+     WARP $F, $F3
++    MH_TOKEN_F1 $60, $58
+     END_DOOR
+ 
+ door0BB:
+@@ -1332,11 +1379,14 @@
+ door0BF:
+     WARP $B, $4F
+     TILETABLE $6
++    MH_TOKEN_F1 $50, $40
+     END_DOOR
+ 
+ door0C0:
+     LOAD_SPR gfxInfoSmall_metAlpha
+     WARP $F, $F
++    MH_TOKEN_F1 $50, $50
++    MH_TOKEN_F0 $00
+     END_DOOR
+ 
+ door0C1:
+@@ -1348,6 +1398,7 @@
+ 
+ door0C2:
+     WARP $F, $DF
++    MH_TOKEN_F1 $78, $48
+     END_DOOR
+ 
+ door0C3:
+@@ -1398,6 +1449,8 @@
+     SOLIDITY $0
+     TILETABLE $2
+     WARP $F, $D1
++    MH_TOKEN_F1 $48, $40
++    MH_TOKEN_F0 $0C
+     END_DOOR
+ 
+ door0CC:
+@@ -1437,6 +1490,7 @@
+ door0D3:
+     ITEM $0
+     WARP $B, $DE
++    MH_TOKEN_F0 $06
+     END_DOOR
+ 
+ door0D4:
+@@ -1450,6 +1504,8 @@
+     IF_MET_LESS $12, $01E3
+     IF_MET_LESS $13, $01E2
+     IF_MET_LESS $14, $01E3
++    MH_TOKEN_F1 $10, $90
++    MH_TOKEN_F0 $03
+     END_DOOR
+ 
+ ; first alpha caves to surface
+@@ -1470,6 +1526,7 @@
+ 
+ door0D8:
+     WARP $F, $CF
++    MH_TOKEN_F1 $48, $38
+     END_DOOR
+ 
+ door0D9:
+@@ -1491,6 +1548,7 @@
+ door0DC:
+     LOAD_SPR gfxInfoSmall_enemiesF
+     WARP $9, $EF
++    MH_TOKEN_F1 $50, $90
+     END_DOOR
+ 
+ door0DD:
+@@ -1508,6 +1566,8 @@
+     TILETABLE $9
+     LOAD_SPR gfxInfoSmall_enemiesB
+     WARP $B, $10
++    MH_TOKEN_F0 $02
++    MH_TOKEN_F1 $08, $58
+     END_DOOR
+ 
+ door0DF:
+@@ -1546,6 +1606,7 @@
+     LOAD_SPR gfxInfoSmall_enemiesC
+     SONG $4
+     WARP $C, $AA
++    MH_TOKEN_F0 $0B
+     IF_MET_LESS $12, $01E1
+     TILETABLE $8
+     END_DOOR
+@@ -1598,6 +1659,8 @@
+ 
+ door0EE:
+     WARP $A, $6F
++    MH_TOKEN_F1 $20, $60
++    MH_TOKEN_F0 $06
+     IF_MET_LESS $23, $01E1
+     TILETABLE $8
+     END_DOOR
+@@ -1694,6 +1757,7 @@
+     SONG $D
+     LOAD_SPR gfxInfoSmall_enemiesF
+     WARP $9, $71
++    MH_TOKEN_F1 $50, $58
+     END_DOOR
+ 
+ ; tower screw entrance to area 5
+@@ -1734,6 +1798,7 @@
+ 
+ door100:
+     WARP $F, $AC
++    MH_TOKEN_F0 $0D
+     END_DOOR
+ 
+ ; tower save left entrance to area 5
+@@ -1835,6 +1900,7 @@
+     LOAD_SPR gfxInfoSmall_enemiesF
+     SONG $7
+     WARP $9, $7C
++    MH_TOKEN_F1 $88, $28
+     END_DOOR
+ 
+ door109:
+@@ -2180,6 +2246,7 @@
+     TILETABLE $2
+     ITEM $0
+     WARP $B, $CB
++    MH_TOKEN_F1 $38, $58
+     END_DOOR
+ 
+ ; area 3 lower normal entrance to lava caves b
+@@ -2191,6 +2258,7 @@
+     SOLIDITY $5
+     LOAD_SPR gfxInfoSmall_enemiesF
+     WARP $C, $26
++    MH_TOKEN_F1 $30, $40
+     IF_MET_LESS $34, $01E1
+     TILETABLE $8
+     END_DOOR
+@@ -2208,6 +2276,8 @@
+     SOLIDITY $5
+     LOAD_SPR gfxInfoSmall_enemiesF
+     WARP $C, $55
++    MH_TOKEN_F0 $06
++    MH_TOKEN_F1 $28, $58
+     IF_MET_LESS $34, $01E1
+     TILETABLE $8
+     END_DOOR
+@@ -2321,6 +2391,7 @@
+     ITEM $2
+     TILETABLE $0
+     WARP $E, $E1
++    MH_TOKEN_F1 $48, $40
+     END_DOOR
+ 
+ door168:
+@@ -2405,19 +2476,23 @@
+ door17C:
+     SONG $9
+     WARP $D, $51
++    MH_TOKEN_F0 $0E
+     END_DOOR
+ 
+ door17D:
+     WARP $D, $31
++    MH_TOKEN_F0 $0E
+     END_DOOR
+ 
+ door17E:
+     WARP $E, $E3
++    MH_TOKEN_F0 $0E
+     END_DOOR
+ 
+ door17F:
+     ITEM $0
+     WARP $A, $89
++    MH_TOKEN_F0 $0D
+     END_DOOR
+ 
+ door180:
+@@ -2430,6 +2505,7 @@
+     TILETABLE $0
+     SONG $8
+     WARP $E, $C1
++    MH_TOKEN_F1 $48, $30
+     END_DOOR
+ 
+ ; industry space entrance to area 3 upper
+@@ -2498,6 +2574,8 @@
+     LOAD_SPR gfxInfoSmall_enemiesD
+     SONG $D
+     WARP $B, $F0
++    MH_TOKEN_F1 $80, $50
++    MH_TOKEN_F0 $08
+     IF_MET_LESS $24, $01E3
+     END_DOOR
+ 
+@@ -2610,6 +2688,7 @@
+     LOAD_GFX gfxInfo_queenSPR
+     COPY_DATA bg_queenHead, _SCRN1, $0080
+     ENTER_QUEEN $F, $0F48, $0EAE, $0F02, $0EDE
++    MH_TOKEN_F1 $48, $28
+     END_DOOR
+ 
+ ; queen's room to ice beam escape
+@@ -2626,6 +2705,7 @@
+     TILETABLE $0
+     SONG 8
+     WARP $E, $C1
++    MH_TOKEN_F1 $48, $30
+     END_DOOR
+ 
+ ; queen's room to baby metroid
+@@ -2639,6 +2719,7 @@
+     EXIT_QUEEN
+     TILETABLE 5
+     WARP $F, $A9
++    MH_TOKEN_F0 $0F
+     END_DOOR
+ 
+ door1A0:
+@@ -2718,6 +2799,7 @@
+ 
+ door1AB:
+     WARP $A, $4F
++    MH_TOKEN_F1 $20, $50
+     IF_MET_LESS $23, $01E1
+     IF_MET_LESS $34, $01E3
+     TILETABLE $7
+@@ -2899,6 +2981,7 @@
+     LOAD_SPR gfxInfoSmall_enemiesA
+     TILETABLE $4
+     WARP $D, $1
++    MH_TOKEN_F1 $48, $30
+     END_DOOR
+ 
+ door1D2:

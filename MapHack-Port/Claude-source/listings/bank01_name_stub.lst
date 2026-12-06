@@ -1,0 +1,11 @@
+; Mechanical linear disassembly of ROM bank N (addresses $4000-$7FFF). Data areas decode as garbage instructions; use alongside asm/*.asm and DOCUMENTATION.md.
+01:7ac5  ld hl,$c4e2
+01:7ac8  ld de,$d82c
+01:7acb  ld b,$05
+01:7acd  ld a,[hl+]
+01:7ace  ld [de],a
+01:7acf  inc de
+01:7ad0  dec b
+01:7ad1  jr nz,$7acd
+01:7ad3  xor a
+01:7ad4  ld [$c4e1],a
