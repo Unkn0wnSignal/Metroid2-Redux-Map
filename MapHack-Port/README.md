@@ -23,8 +23,8 @@ See `Claude-source/CHANGELOG.md` for the change history.
 | | |
 |---|---|
 | Size | 425984 bytes |
-| MD5 | `1b39e25bf546bef22102b7b37d939855` |
-| SHA-256 | `842adf48757822676f8fc6503d2f0ad2094ce8643e384388b8582f807a62a079` |
+| MD5 | `0c3271a142edf012291b559c47fe40b8` |
+| SHA-256 | `67d1128c5492c14b2747fd7fcf960e273bb687fd1525edafb83272fc2f5f0184` |
 
 No ROMs are included. Patches only; you must supply your own legally obtained Metroid II ROM.
 

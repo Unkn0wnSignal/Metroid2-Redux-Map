@@ -208,3 +208,50 @@ P(0x64819, 'a0c0', 'ddff', 'fix: bank 25 pause handler "ld a,[$C0A0]" -> $FFDD')
 #       call pause_gate ($3A50) ; ret z ; nop ; nop   (CD 50 3A  C8  00 00)
 #  pause_gate repeats the pose check and adds the Queen's-room check.
 P(0x2D09, 'fa20d0fe13c8', 'cd503ac80000', 'tryPausing: call pause_gate (Queen room + faceScreen pose refuse pause)')
+
+# ---------------------------------------------------------------------------
+# REV 7 (v0.999): PLAIN-COLOUR CREDITS FONT  (end credits, "TEAM METROID ... PRODUCER ...")
+# ---------------------------------------------------------------------------
+#  Redux draws the credits font (bank 5 $4B70, 32 tiles of 16 bytes, 2 bits per pixel)
+#  with two greys: colour 1 = light fill, colour 2 = dark shading on the right/lower
+#  side of each stroke.  On screen that looks like stripy "garbage" colour.
+#  Fix: for every tile of the font that uses palette 7 (the grey text palette,
+#  see colorid_creditsFont at bank 5 $6750), every colour-2 pixel becomes colour 1.
+#  In bit-plane terms (per row: low byte, high byte):  low' = low | high ,  high' = 0.
+#  The four tiles that use palette 3 (the red "- -" marks) are left alone.
+#  Result: plain light-grey letters, same shape, no dark shading.
+P(0x14B70, '3800442886408442bc428442c6000000', '38006c00c600c600fe00c600c6000000', 'credits font tile 0: dark shading -> light fill')
+P(0x14B80, 'ec1086408442bc4082448442bc400000', 'fc00c600c600fc00c600c600fc000000', 'credits font tile 1: dark shading -> light fill')
+P(0x14B90, '3408422480408040804002642c100000', '3c006600c000c000c00066003c000000', 'credits font tile 2: dark shading -> light fill')
+P(0x14BA0, 'e81084488244844286408c40b8400000', 'f800cc00c600c600c600cc00f8000000', 'credits font tile 3: dark shading -> light fill')
+P(0x14BB0, 'fa0480408040986080408040f6080000', 'fe00c000c000f800c000c000fe000000', 'credits font tile 4: dark shading -> light fill')
+P(0x14BC0, 'fa0480408040986080408040c0000000', 'fe00c000c000f800c000c000c0000000', 'credits font tile 5: dark shading -> light fill')
+P(0x14BD0, '320c402080408e408442046236080000', '3e006000c000ce00c60066003e000000', 'credits font tile 6: dark shading -> light fill')
+P(0x14BE0, 'c600844284429c6284428442c6000000', 'c600c600c600fe00c600c600c6000000', 'credits font tile 7: dark shading -> light fill')
+P(0x14BF0, '3408100810081008100810083c000000', '3c00180018001800180018003c000000', 'credits font tile 8: dark shading -> light fill')
+P(0x14C00, '1c02080408040804c804884430480000', '1e000c000c000c00cc00cc0078000000', 'credits font tile 9: dark shading -> light fill')
+P(0x14C10, 'c60088449048a05088708458ca040000', 'c600cc00d800f000f800dc00ce000000', 'credits font tile 10: dark shading -> light fill')
+P(0x14C20, 'c00080408040804080408040f20c0000', 'c000c000c000c000c000c000fe000000', 'credits font tile 11: dark shading -> light fill')
+P(0x14C30, 'c402a04ec43aac5294428442c6000000', 'c600ee00fe00fe00d600c600c6000000', 'credits font tile 12: dark shading -> light fill')
+P(0x14C40, 'c600a442d422a45a944a8846c6000000', 'c600e600f600fe00de00ce00c6000000', 'credits font tile 13: dark shading -> light fill')
+P(0x14C50, '7408824484428442844286401c600000', '7c00c600c600c600c600c6007c000000', 'credits font tile 14: dark shading -> light fill')
+P(0x14C60, 'ec108640844286409c608040c0000000', 'fc00c600c600c600fc00c000c0000000', 'credits font tile 15: dark shading -> light fill')
+P(0x14C70, '78048244844284429a4484483a400000', '7c00c600c600c600de00cc007a000000', 'credits font tile 16: dark shading -> light fill')
+P(0x14C80, 'ec10864086408448b8408458ca040000', 'fc00c600c600cc00f800dc00ce000000', 'credits font tile 17: dark shading -> light fill')
+P(0x14C90, '6810844880407c000204c6006c100000', '7800cc00c0007c000600c6007c000000', 'credits font tile 18: dark shading -> light fill')
+P(0x14CA0, '7a041008100810081008100818000000', '7e001800180018001800180018000000', 'credits font tile 19: dark shading -> light fill')
+P(0x14CB0, 'c600844284428442844286405c200000', 'c600c600c600c600c600c6007c000000', 'credits font tile 20: dark shading -> light fill')
+P(0x14CC0, 'c6008442844286404824281010000000', 'c600c600c600c6006c00380010000000', 'credits font tile 21: dark shading -> light fill')
+P(0x14CD0, 'c60084429442ac52847aa04ec6000000', 'c600c600d600fe00fe00ee00c6000000', 'credits font tile 22: dark shading -> light fill')
+P(0x14CE0, 'c600aa44106c28104438826cc6000000', 'c600ee007c0038007c00ee00c6000000', 'credits font tile 23: dark shading -> light fill')
+P(0x14CF0, '6204442246202c101008100818000000', '6600660066003c001800180018000000', 'credits font tile 24: dark shading -> light fill')
+P(0x14D00, 'ee10020c140820185020a040f6080000', 'fe000e001c0038007000e000fe000000', 'credits font tile 25: dark shading -> light fill')
+
+# ---------------------------------------------------------------------------
+# REV 8 (v0.999): THE END screen - the ":" in "TIME 02:54"
+# ---------------------------------------------------------------------------
+#  Credits numbers font (bank 5 $4F70), tile 20 = the ":" between minutes and seconds.
+#  It was drawn in colour 2 (dark brown, hard to see next to the green digits and the
+#  grey "TIME").  It now uses colour 1 of the same palette (light grey), like "TIME".
+#  Bit planes: low' = low | high, high' = 0.  Palette/attributes are not touched.
+P(0x150B0, '00000018001800000000001800180000', '00001800180000000000180018000000', 'credits numbers tile 20 (colon): colour 2 -> 1')

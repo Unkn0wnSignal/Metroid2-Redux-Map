@@ -1,10 +1,22 @@
 # Changelog
 
-## v0.999  (final name of the build formerly called "v0.9 beta - revision 6")
-**No code change.** The ROM is byte-identical to revision 6 (MD5 1b39e25bf546bef22102b7b37d939855).
-The tester finished a full playthrough without any issue, so the "beta" label is dropped
-and the build is named v0.999. Only the name (patch file name, README, docs) changed.
-The older entries below keep their original "v0.9 beta - revision N" names.
+## v0.999  (final name; includes the changes of "v0.9 beta - revision 6" plus the one below)
+**Changed: the end-credits font is now plain colour.** The credits letters had two greys
+(light fill plus dark shading on one side of each stroke), which looked stripy on screen.
+
+* Redux draws the credits font (bank 5 $4B70, 32 tiles) with colour 1 = light fill and
+  colour 2 = dark shading. Every colour-2 pixel of the 28 grey-text tiles (palette 7) is now
+  colour 1 (bit planes: low' = low | high, high' = 0). The 4 red "- -" mark tiles
+  (palette 3) are untouched. Result: plain light-grey letters of the same shape.
+* stage2/patches.py: 26 small commented byte patches (only tiles that actually change).
+* THE END screen: the ":" in "TIME 02:54" (credits numbers font, tile 20) was dark brown and
+  hard to see; it is now the same light grey as the word "TIME" (1 more byte patch).
+  The word "TIME" uses the credits font, so the plain-colour fix above covers it.
+* Checked in the emulator with your credits state ("TEAM METROID" screen): before = stripy,
+  after = solid light grey. Nothing else in the ROM changed.
+* The tester finished a full playthrough without issue, so the "beta" label is dropped:
+  the build is named v0.999. Older entries below keep their original names.
+* build.py: EXPECT_V10_SHA256 updated (see README for the checksums).
 
 ## v0.9 beta - revision 6
 **Pausing in the final fight (Queen Metroid) now works.** Revision 5 only ignored Start

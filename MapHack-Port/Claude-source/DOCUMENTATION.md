@@ -17,7 +17,7 @@ screen, name entry, inventory and Space Invaders minigame.
 
 Requires Python 3 and RGBDS (`rgbasm`, `rgblink`). Input = vanilla Metroid II (W) with the
 Metroid2-Redux BPS applied (MD5 `f65a32b6cbd9cb92a2f7b18d6d337f2d`). Output SHA-256
-`842adf48757822676f8fc6503d2f0ad2094ce8643e384388b8582f807a62a079`.
+`67d1128c5492c14b2747fd7fcf960e273bb687fd1525edafb83272fc2f5f0184`.
 
 | step | file | content |
 |---|---|---|

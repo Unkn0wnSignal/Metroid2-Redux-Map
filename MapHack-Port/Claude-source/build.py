@@ -31,7 +31,7 @@ import mkbps
 from patches import PATCHES, BANK4_ENGINE
 
 EXPECT_REDUX_MD5 = 'f65a32b6cbd9cb92a2f7b18d6d337f2d'
-EXPECT_V10_SHA256 = '842adf48757822676f8fc6503d2f0ad2094ce8643e384388b8582f807a62a079'
+EXPECT_V10_SHA256 = '67d1128c5492c14b2747fd7fcf960e273bb687fd1525edafb83272fc2f5f0184'
 
 def assemble(asm, a):
     with tempfile.TemporaryDirectory() as td:
@@ -88,7 +88,7 @@ def main():
     open(a.o, 'wb').write(rom)
     h = hashlib.sha256(rom).hexdigest()
     print('wrote', a.o, len(rom), 'bytes\nSHA-256', h)
-    print('MATCHES released v0.999 (rev 6)' if h == EXPECT_V10_SHA256 else '*** DIFFERS from released v0.999 (rev 6) ***')
+    print('MATCHES released v0.999 (rev 8)' if h == EXPECT_V10_SHA256 else '*** DIFFERS from released v0.999 (rev 8) ***')
     return 0 if h == EXPECT_V10_SHA256 else 1
 if __name__ == '__main__':
     sys.exit(main())

@@ -7,7 +7,7 @@ assembly source, so it no longer depends on the binary `stage1/redux_to_stage1.b
 `new-files/SRC/*` into its `SRC/` folder and running Redux's normal build produces a ROM that is
 **byte-identical** to the stage-1 ROM (SHA-256
 `70d2e416e798d0e754aa43501b508e118f308335a826ec5dc8626f2eb9c21aa9`, 425984 bytes, 26 banks). Feeding that ROM to
-`build.py --stage1-rom` gives the released v0.999 (SHA-256 `842adf48...5143`).
+`build.py --stage1-rom` gives the released v0.999 (SHA-256 `67d1128c...5143`).
 
 ## How to use
     git clone https://github.com/ShadowOne333/Metroid2-Redux && cd Metroid2-Redux
